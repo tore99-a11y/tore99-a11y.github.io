@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ki-video – TikTok-kobling</title>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;line-height:1.5}
+code{display:block;word-break:break-all;background:#f3f4f6;padding:12px;border-radius:8px;font-size:15px}</style></head>
+<body><h1>TikTok-kobling for ki-video</h1>
+<p id="info">Ingen kode i adressen.</p><code id="kode"></code>
+<script>
+const p=new URLSearchParams(location.search);const k=p.get('code');const e=p.get('error');
+const info=document.getElementById('info'),kode=document.getElementById('kode');
+if(k){info.textContent='Ferdig. Kopier koden under og lim den inn i tråden med Claude innen 5 minutter. Den virker bare én gang og bare sammen med appens hemmelige nøkkel.';kode.textContent=k;}
+else if(e){info.textContent='TikTok svarte med feil: '+e+' '+(p.get('error_description')||'');kode.remove();}
+else{kode.remove();}
+</script></body></html>
