@@ -1,14 +1,87 @@
 <!DOCTYPE html>
 <html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>ki-video – TikTok-kobling</title>
 <style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;line-height:1.5}
-code{display:block;word-break:break-all;background:#f3f4f6;padding:12px;border-radius:8px;font-size:15px}</style></head>
-<body><h1>TikTok-kobling for ki-video</h1>
-<p id="info">Ingen kode i adressen.</p><code id="kode"></code>
+input{width:100%;padding:8px;font-size:15px;box-sizing:border-box;margin:4px 0 12px}
+button{padding:10px 16px;font-size:15px;cursor:pointer}
+code{display:block;word-break:break-all;background:#f3f4f6;padding:12px;border-radius:8px;font-size:15px}
+.skjult{display:none}</style></head>
+<body>
+<h1>TikTok-kobling for ki-video</h1>
+<p>Siden kjører bare i din egen nettleser. Ingenting lagres eller sendes andre steder enn til TikTok.</p>
+
+<div id="steg1">
+  <h2>1. Logg inn med TikTok</h2>
+  <label>Client key (fra TikTok for Developers → ki-video → Sandbox → Credentials)</label>
+  <input id="nokkel1" autocomplete="off">
+  <button id="start">Logg inn med TikTok</button>
+</div>
+
+<div id="steg2" class="skjult">
+  <h2>2. Hent nøkkelen</h2>
+  <p>TikTok sendte deg tilbake. Lim inn appens nøkler (samme sted som over) og trykk knappen.</p>
+  <label>Client key</label><input id="nokkel2" autocomplete="off">
+  <label>Client secret</label><input id="hemmelig" type="password" autocomplete="off">
+  <button id="hent">Hent nøkkel</button>
+</div>
+
+<div id="resultat" class="skjult">
+  <h2>3. Kopier inn i skymiljøet</h2>
+  <p>Legg inn disse tre linjene i skymiljøet «pixabay» (Environment variables):</p>
+  <code id="linjer"></code>
+  <p>Lukk fanen etterpå.</p>
+</div>
+<p id="feil" style="color:#b91c1c"></p>
+
 <script>
-const p=new URLSearchParams(location.search);const k=p.get('code');const e=p.get('error');
-const info=document.getElementById('info'),kode=document.getElementById('kode');
-if(k){info.textContent='Ferdig. Kopier koden under og lim den inn i tråden med Claude innen 5 minutter. Den virker bare én gang og bare sammen med appens hemmelige nøkkel.';kode.textContent=k;}
-else if(e){info.textContent='TikTok svarte med feil: '+e+' '+(p.get('error_description')||'');kode.remove();}
-else{kode.remove();}
-</script></body></html>
+const REDIRECT = 'https://tore99-a11y.github.io/tiktok.html';
+const SCOPES = 'user.info.basic,video.upload';
+const $ = id => document.getElementById(id);
+const p = new URLSearchParams(location.search);
+const kode = p.get('code');
+
+$('start').addEventListener('click', () => {
+  const ck = $('nokkel1').value.trim();
+  if (!ck) { $('feil').textContent = 'Lim inn client key først.'; return; }
+  const state = crypto.randomUUID();
+  sessionStorage.setItem('tt_state', state);
+  sessionStorage.setItem('tt_ck', ck);
+  const u = new URL('https://www.tiktok.com/v2/auth/authorize/');
+  u.search = new URLSearchParams({client_key: ck, scope: SCOPES, response_type: 'code',
+                                  redirect_uri: REDIRECT, state}).toString();
+  location.href = u.toString();
+});
+
+if (p.get('error')) {
+  $('feil').textContent = 'TikTok svarte med feil: ' + p.get('error') + ' ' + (p.get('error_description') || '');
+} else if (kode) {
+  if (p.get('state') !== sessionStorage.getItem('tt_state')) {
+    $('feil').textContent = 'Ukjent innlogging (state stemmer ikke). Start på nytt fra steg 1.';
+  } else {
+    $('steg1').classList.add('skjult');
+    $('steg2').classList.remove('skjult');
+    $('nokkel2').value = sessionStorage.getItem('tt_ck') || '';
+  }
+}
+
+$('hent').addEventListener('click', async () => {
+  $('feil').textContent = '';
+  const ck = $('nokkel2').value.trim(), cs = $('hemmelig').value.trim();
+  try {
+    const r = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+      method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({client_key: ck, client_secret: cs, code: kode,
+                                 grant_type: 'authorization_code', redirect_uri: REDIRECT})});
+    const j = await r.json();
+    if (!j.refresh_token) { $('feil').textContent = 'TikTok ga ingen nøkkel: ' + (j.error || '') + ' ' + (j.error_description || ''); return; }
+    $('linjer').textContent = 'TIKTOK_CLIENT_KEY=' + ck + '\nTIKTOK_CLIENT_SECRET=' + cs + '\nTIKTOK_REFRESH_TOKEN=' + j.refresh_token;
+    $('linjer').style.whiteSpace = 'pre-wrap';
+    $('steg2').classList.add('skjult');
+    $('resultat').classList.remove('skjult');
+    history.replaceState(null, '', REDIRECT);
+    sessionStorage.clear();
+  } catch (e) { $('feil').textContent = 'Feil: ' + e; }
+});
+</script>
+</body></html>
